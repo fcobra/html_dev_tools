@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <title data-translate="title"></title>
+    <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
+<style>
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1050;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0,0,0,0.5);
+        }
+        .modal-content {
+            background-color: #fefefe;
+            margin: 5% auto;
+            padding: 20px;
+            border: 1px solid #888;
+            width: 80%;
+            position: relative;
+        }
+        .modal-header {
+            padding: 15px;
+            border-bottom: 1px solid #dee2e6;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .modal-title {
+            margin-bottom: 0;
+            line-height: 1.5;
+        }
+        .close {
+            color: #aaa;
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .close:hover,
+        .close:focus {
+            color: black;
+            text-decoration: none;
+            cursor: pointer;
+        }
+        .modal-body {
+            position: relative;
+            padding: 15px;
+        }
+        .modal-body pre {
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            max-height: 70vh;
+            overflow-y: auto;
+        }
+        .modal-btn-container {
+            position: relative;
+        }
+        .modal-btn {
+            position: absolute;
+            top: 0.5rem;
+            right: 0.5rem;
+            z-index: 10;
+            padding: 0.1rem 0.3rem;
+            font-size: 0.9rem;
+            line-height: 1.2;
+        }
+        [id$="-output"] {
+            min-height: 38px;
+        }
+        .line-numbered-textarea-container {
+            display: flex;
+            border: 1px solid #ced4da;
+            border-radius: .25rem;
+            overflow: hidden; /* Important for keeping children contained */
+        }
+        .line-numbers-gutter {
+            background-color: #f8f9fa;
+            padding: .375rem .75rem;
+            border-right: 1px solid #ced4da;
+            font-family: monospace;
+            font-size: 1em;
+            line-height: 1.5;
+            text-align: right;
+            color: #6c757d;
+            user-select: none;
+        }
+        #text-to-parse {
+            border: none;
+            resize: vertical; /* Allow vertical resize, which will resize the container */
+            flex-grow: 1;
+            overflow-x: auto; /* Enable horizontal scroll */
+            font-family: monospace;
+            line-height: 1.5;
+            padding-left: 10px;
+        }
+        #text-to-parse:focus {
+            box-shadow: none;
+            outline: none;
+        }
+        .parser-rule.disabled {
+            opacity: 0.6;
+            background-color: #f8f9fa;
+            border-style: dashed;
+        }
+        .parser-rule.disabled > * {
+            pointer-events: none; /* Disable interactions for direct children */
+        }
+        /* Re-enable the checkbox itself so you can turn the rule back on */
+        .parser-rule.disabled > .rule-header { 
+            pointer-events: auto;
+        }
+        #parser-result-thead th {
+            position: sticky;
+            top: 0;
+            z-index: 1;
+            background-color: #fff;
+        }
+    </style>
+</head>
+<body class="bg-light">
+
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 data-translate="h1"></h1>
+        <div class="col-md-2">
+            <select id="language-selector" class="form-select">
+                <option value="en">English</option>
+                <option value="ru">Русский</option>
+                <option value="de">Deutsch</option>
+                <option value="fr">Français</option>
+                <option value="zh">中文</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="row mb-4">
+        <div class="col">
+            <div class="input-group">
+                <input type="text" id="tool-search" class="form-control" data-translate-placeholder="tool_search_placeholder">
+                <button class="btn btn-outline-secondary" type="button" id="clear-search-btn" data-translate="clear_search_btn"></button>
+            </div>
+        </div>
+    </div>
+
+    <div id="search-results" class="row gy-4" style="display: none;"></div>
+
+    <ul class="nav nav-tabs" id="toolTabs" role="tablist">
+        <li class="nav-item" role="presentation" id="favorites-tab" style="display: none;">
+            <button class="nav-link" id="favorites-tab-button" data-bs-toggle="tab" data-bs-target="#favorites-tab-pane" type="button" role="tab" aria-controls="favorites-tab-pane" aria-selected="false" data-translate="favorites_tab">
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="text-tab" data-bs-toggle="tab" data-bs-target="#text-tab-pane" type="button" role="tab" aria-controls="text-tab-pane" aria-selected="true" data-translate="text_tab"></button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="text-parser-tab" data-bs-toggle="tab" data-bs-target="#text-parser-tab-pane" type="button" role="tab" aria-controls="text-parser-tab-pane" aria-selected="false" data-translate="text_parser_tab"></button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="generators-tab" data-bs-toggle="tab" data-bs-target="#generators-tab-pane" type="button" role="tab" aria-controls="generators-tab-pane" aria-selected="false" data-translate="generators_tab"></button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="converters-tab" data-bs-toggle="tab" data-bs-target="#converters-tab-pane" type="button" role="tab" aria-controls="converters-tab-pane" aria-selected="false" data-translate="converters_tab"></button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="testers-tab" data-bs-toggle="tab" data-bs-target="#testers-tab-pane" type="button" role="tab" aria-controls="testers-tab-pane" aria-selected="false" data-translate="testers_tab"></button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="diff-tab" data-bs-toggle="tab" data-bs-target="#diff-tab-pane" type="button" role="tab" aria-controls="diff-tab-pane" aria-selected="false" data-translate="diff_tab"></button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="sql-tab" data-bs-toggle="tab" data-bs-target="#sql-tab-pane" type="button" role="tab" aria-controls="sql-tab-pane" aria-selected="false" data-translate="sql_tab"></button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="json-tab" data-bs-toggle="tab" data-bs-target="#json-tab-pane" type="button" role="tab" aria-controls="json-tab-pane" aria-selected="false" data-translate="json_tab"></button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="http-tab" data-bs-toggle="tab" data-bs-target="#http-tab-pane" type="button" role="tab" aria-controls="http-tab-pane" aria-selected="false" data-translate="http_tab"></button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="graphics-tab" data-bs-toggle="tab" data-bs-target="#graphics-tab-pane" type="button" role="tab" aria-controls="graphics-tab-pane" aria-selected="false" data-translate="graphics_tab"></button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="blockchain-tab" data-bs-toggle="tab" data-bs-target="#blockchain-tab-pane" type="button" role="tab" aria-controls="blockchain-tab-pane" aria-selected="false" data-translate="blockchain_tab"></button>
+        </li>
+    </ul>
+
+    <div class="tab-content pt-3" id="toolTabsContent">
+        <div class="tab-pane fade" id="favorites-tab-pane" role="tabpanel" aria-labelledby="favorites-tab-button" tabindex="0">
+            <div class="row gy-4"></div>
+        </div>
+        <div class="tab-pane fade show active" id="text-tab-pane" role="tabpanel" aria-labelledby="text-tab" tabindex="0">
+            <div class="row gy-4"></div>
+        </div>
+        <div class="tab-pane fade" id="text-parser-tab-pane" role="tabpanel" aria-labelledby="text-parser-tab" tabindex="0">
+            <div class="container-fluid">
+                <div class="row">
+                    <div class="col-md-4">
+                        <h5 data-translate="parsing_settings"></h5>
+                        <div class="mb-3">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="split-by-line-checkbox">
+                                <label class="form-check-label" for="split-by-line-checkbox" data-translate="split_by_line">
+                                </label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="ignore-first-line-checkbox">
+                                <label class="form-check-label" for="ignore-first-line-checkbox" data-translate="ignore_first_line">
+                                </label>
+                            </div>
+                        </div>
+                        <div id="parser-rules-container">
+                            <!-- Rules will be added here dynamically -->
+                        </div>
+                        <button class="btn btn-primary btn-sm mt-2" id="add-parser-rule-btn" data-translate="add_rule"></button>
+                        <hr>
+                        <h5 data-translate="manage_templates"></h5>
+                        <div class="input-group mb-3">
+                            <input type="text" class="form-control" id="parser-template-name" data-translate-placeholder="template_name_placeholder">
+                            <button class="btn btn-outline-secondary" id="save-parser-template-btn" data-translate="save_in_browser"></button>
+                        </div>
+                        <div class="mb-3">
+                            <select class="form-select" id="saved-parser-templates-select"></select>
+                            <div class="d-flex justify-content-between mt-2">
+                                <button class="btn btn-outline-secondary btn-sm" id="load-parser-template-btn" data-translate="load"></button>
+                                <button class="btn btn-outline-danger btn-sm" id="delete-parser-template-btn" data-translate="delete"></button>
+                            </div>
+                        </div>
+                        <div class="d-flex justify-content-between">
+                            <button class="btn btn-outline-success" id="export-parser-template-btn" data-translate="export_json"></button>
+                            <label class="btn btn-outline-info">
+                                <span data-translate="import_json"></span> <input type="file" id="import-parser-template-input" style="display: none;" accept=".json">
+                            </label>
+                        </div>
+                    </div>
+                    <div class="col-md-8">
+                        <h5 data-translate="result"></h5>
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <div id="parser-summary" class="form-text text-muted"></div>
+                            <div class="btn-group btn-group-sm" id="export-btn-group" style="display: none;">
+                                <button id="export-json-btn" class="btn btn-outline-secondary" data-translate="download_json"></button>
+                                <button id="export-csv-btn" class="btn btn-outline-secondary" data-translate="download_csv"></button>
+                            </div>
+                        </div>
+                        <div class="table-responsive" style="height: 300px; overflow-y: auto; resize: vertical;">
+                            <table class="table table-bordered table-striped">
+                                <thead id="parser-result-thead">
+                                </thead>
+                                <tbody id="parser-result-tbody">
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mt-3">
+                           <h5 class="mb-0" data-translate="text_to_parse"></h5>
+                           <button class="btn btn-primary btn-sm" id="apply-parser-btn" style="display: none;" data-translate="apply"></button>
+                        </div>
+                        <div class="line-numbered-textarea-container mt-2">
+                            <div class="line-numbers-gutter" id="line-numbers-gutter">1</div>
+                            <textarea id="text-to-parse" class="form-control" rows="10" wrap="off"></textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="tab-pane fade" id="generators-tab-pane" role="tabpanel" aria-labelledby="generators-tab" tabindex="0">
+            <div class="row gy-4"></div>
+        </div>
+        <div class="tab-pane fade" id="converters-tab-pane" role="tabpanel" aria-labelledby="converters-tab" tabindex="0">
+            <div class="row gy-4"></div>
+        </div>
+        <div class="tab-pane fade" id="testers-tab-pane" role="tabpanel" aria-labelledby="testers-tab" tabindex="0">
+            <div class="row gy-4"></div>
+        </div>
+        <div class="tab-pane fade" id="diff-tab-pane" role="tabpanel" aria-labelledby="diff-tab" tabindex="0">
+            <!-- Diff tool will be injected here without a grid -->
+        </div>
+        <div class="tab-pane fade" id="sql-tab-pane" role="tabpanel" aria-labelledby="sql-tab" tabindex="0">
+            <div class="row gy-4"></div>
+        </div>
+        <div class="tab-pane fade" id="json-tab-pane" role="tabpanel" aria-labelledby="json-tab" tabindex="0">
+            <div class="row gy-4"></div>
+        </div>
+        <div class="tab-pane fade" id="http-tab-pane" role="tabpanel" aria-labelledby="http-tab" tabindex="0">
+            <div class="row gy-4"></div>
+        </div>
+        <div class="tab-pane fade" id="graphics-tab-pane" role="tabpanel" aria-labelledby="graphics-tab" tabindex="0">
+            <div class="row gy-4"></div>
+        </div>
+        <div class="tab-pane fade" id="blockchain-tab-pane" role="tabpanel" aria-labelledby="blockchain-tab" tabindex="0">
+            <ul class="nav nav-pills mb-3" id="blockchain-sub-tabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="eth-tab" data-bs-toggle="tab" data-bs-target="#eth-tab-pane" type="button" role="tab" aria-controls="eth-tab-pane" aria-selected="true" data-translate="eth_tab"></button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="btc-tab" data-bs-toggle="tab" data-bs-target="#btc-tab-pane" type="button" role="tab" aria-controls="btc-tab-pane" aria-selected="false" data-translate="btc_tab"></button>
+                </li>
+            </ul>
+            <div class="tab-content" id="blockchain-sub-tabs-content">
+                <div class="tab-pane fade show active" id="eth-tab-pane" role="tabpanel" aria-labelledby="eth-tab" tabindex="0">
+                    <div class="row gy-4"></div>
+                </div>
+                <div class="tab-pane fade" id="btc-tab-pane" role="tabpanel" aria-labelledby="btc-tab" tabindex="0">
+                    <div class="row gy-4"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- Modal Structure -->
+<div id="outputModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h5 class="modal-title" data-translate="modal_title"></h5>
+            <span class="close">&times;</span>
+        </div>
+        <div class="modal-body">
+        </div>
+    </div>
+</div>
+
+<script src="/static/js/diff.min.js"></script>
+<script src="/static/js/papaparse.min.js"></script>
+<script src="/static/js/js-yaml.min.js"></script>
+<script src="/static/js/iro5.js"></script>
+<script src="/static/js/Sortable.min.js"></script>
+<!--<script src="/static/js/script.js"></script>-->
+<script src="/static/js/bootstrap.bundle.min.js"></script>
+<script src="/static/js/localization.js"></script>
+
+<script type="module" src="/static/js/script-modules.js"></script>
+
+</body>
+</html>
