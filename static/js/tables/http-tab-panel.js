@@ -14,6 +14,18 @@ const moduleHttpTabPanel = {
         `
         });
         toolRegistry['http-tab-pane'].push({
+            id: 'url-to-json-card', title: 'URL GET параметры в JSON',
+            keywords: ['url', 'get', 'parameters', 'json', 'query', 'string', 'конвертировать', 'преобразовать'],
+            content: `
+            <label for="url-to-json-input" class="form-label" data-translate="url-to-json-input-label"></label>
+            <input type="text" id="url-to-json-input" class="form-control mb-2" data-translate-placeholder="url-to-json-input-placeholder">
+            <div class="mb-2">
+                <button data-action="url-to-json-convert" class="btn btn-primary btn-sm" data-translate="url-to-json-convert"></button>
+            </div>
+            <div class="modal-btn-container"><pre id="url-to-json-output" class="form-control bg-light flex-grow-1"></pre></div>
+        `
+        });
+        toolRegistry['http-tab-pane'].push({
             id: 'slugify-card', title: 'Генератор "slug" URL',
             keywords: ['slug', 'url', 'seo', 'ЧПУ', 'слаг'],
             content: `
@@ -191,6 +203,26 @@ const moduleHttpTabPanel = {
 
         apiBasedActions.registryFn('url-decode', async function (card, target) {
             return await helpers.apiCall('/api/url/decode', {input: card.querySelector('#url-input').value});
+        });
+
+        clientSideActions.registryFn('url-to-json-convert', function (card, target) {
+            const urlInput = card.querySelector('#url-to-json-input');
+            const outputEl = card.querySelector('#url-to-json-output');
+            const urlString = urlInput.value;
+
+            try {
+                const url = new URL(urlString);
+                const params = {};
+                url.searchParams.forEach((value, key) => {
+                    params[key] = value;
+                });
+                outputEl.textContent = JSON.stringify(params, null, 2);
+            } catch (e) {
+                outputEl.textContent = 'Error: Invalid URL. ' + e.message;
+                outputEl.style.color = 'red';
+            } finally {
+                 outputEl.style.color = ''; // Reset color
+            }
         });
 
         apiBasedActions.registryFn('html-encode', async function (card, target) {
